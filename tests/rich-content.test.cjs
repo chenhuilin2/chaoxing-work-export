@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   normalizeRichContent,
+  resolveImageUrl,
   richContentToText,
   stripAnswerLabel,
   stripOptionPrefix,
@@ -65,4 +66,33 @@ test('prefix strippers preserve normalized rich content', () => {
 
   const answer = stripAnswerLabel([{ type: 'text', text: '正确答案：A' }]);
   assert.equal(richContentToText(answer), 'A');
+});
+
+test('stripQuestionPrefix 去掉带分值的题型标记「(单选题, 4分)」', () => {
+  // 学习通 h3：「9. <span class="colorShallow">(单选题, 4分)</span> 题干」，
+  // 旧正则只认「(单选题)」，会在题干开头残留「, 4分)」
+  const question = stripQuestionPrefix([
+    { type: 'text', text: '9. (单选题, 4分) 以下麦克斯韦方程组中表示变化的磁场一定伴随有电场的方程是' },
+  ]);
+  assert.equal(richContentToText(question), '以下麦克斯韦方程组中表示变化的磁场一定伴随有电场的方程是');
+
+  const essay = stripQuestionPrefix([{ type: 'text', text: '11. （简答题，20分）一半径为 R 的铜薄圆盘' }]);
+  assert.equal(richContentToText(essay), '一半径为 R 的铜薄圆盘');
+});
+
+test('resolveImageUrl 在 https 页面把 http 图片地址升级为 https', () => {
+  // http 图片在 https 页面里显示时会被浏览器自动升级，但 fetch() 会被混合内容拦截，导出时图片整张丢失
+  const fakeImage = (src, baseURI) => ({
+    currentSrc: src,
+    src,
+    ownerDocument: { baseURI },
+    getAttribute: () => null,
+  });
+  const origin = 'http://p.ananas.chaoxing.com/star3/origin/c86aedf2bf7ec0c1dbfb9fe09fdeeae0.png';
+  assert.equal(
+    resolveImageUrl(fakeImage(origin, 'https://mooc1-api.chaoxing.com/mooc-ans/mooc2/work/preview')),
+    origin.replace('http:', 'https:'),
+  );
+  // http 页面保持原样
+  assert.equal(resolveImageUrl(fakeImage(origin, 'http://mooc1.chaoxing.com/work')), origin);
 });

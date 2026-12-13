@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.0.32
+
+### 变更
+
+- **修掉「https 页面里 http 图片导出 Word 时整张丢失」**。学习通部分题目（常见于选项里的公式图）的 `<img src>` 写死成 `http://p.ananas.chaoxing.com/...`，而页面是 https：
+  浏览器显示 `<img>` 时会自动升级成 https，所以页面上看得到；但导出时 `fetchImageAsset()` 用 `fetch()` 取图，`fetch` 不会自动升级，直接被混合内容拦截（`Failed to fetch`），图片计入失败数后被丢弃，Word 里只剩空的「A.」「B.」。
+  - `resolveUrl()` 在基准页为 https 时把 `http:` 升级为 `https:`，与浏览器对 `<img>` 的处理一致。题干、选项、背景图都经过这里，Word/Markdown 导出都受益。
+- **修掉题干开头残留「, 4分)」**。题目标题形如 `9. <span class="colorShallow">(单选题, 4分)</span> 题干`，`stripQuestionPrefix` 的题型正则只认 `(单选题)`，遇到带分值的标记只删掉 `(单选题`，导出成「(单选题, 4分) , 4分) 题干」。正则允许题型后跟 `, N分` / `，N分`。
+
+### 验证
+
+- `tests/rich-content.test.cjs` 新增 2 例：`(单选题, 4分)` / `（简答题，20分）` 前缀剥离；https 页面下 http 图片地址升级、http 页面保持原样。
+- 单测 192 → **194 例全绿**；`typecheck` 通过。
+
 ## 3.0.31
 
 ### 变更

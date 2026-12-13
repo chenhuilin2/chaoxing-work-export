@@ -64,7 +64,12 @@ export function normalizeRichContent(parts: readonly RichPart[]): RichPart[] {
 function resolveUrl(value: string, baseUrl: string): string {
   if (!value || value === 'about:blank') return '';
   try {
-    return new URL(value, baseUrl).href;
+    const url = new URL(value, baseUrl);
+    // 学习通部分题目的图片写死成 http://p.ananas.chaoxing.com/...，页面本身是 https。
+    // <img> 会被浏览器自动升级成 https 显示，但导出时的 fetch() 不会升级、直接被混合内容拦截，
+    // 图片就整张丢失（同一份作业里只有这些题的公式图缺失）。这里照浏览器的做法升级协议。
+    if (url.protocol === 'http:' && new URL(baseUrl).protocol === 'https:') url.protocol = 'https:';
+    return url.href;
   } catch {
     return value;
   }
@@ -261,7 +266,7 @@ export function stripQuestionPrefix(content: RichContent): RichPart[] {
     }
     if (!typeHandled) {
       text = text.replace(
-        /^\s*(?:[（(【[]\s*)?(?:单选题|单项选择题|多选题|多项选择题|填空题|判断题|简答题|论述题|问答题|选择题)(?:\s*[）)】\]])?\s*/u,
+        /^\s*(?:[（(【[]\s*)?(?:单选题|单项选择题|多选题|多项选择题|填空题|判断题|简答题|论述题|问答题|选择题)(?:\s*[,，、]\s*\d+(?:\.\d+)?\s*分)?(?:\s*[）)】\]])?\s*/u,
         '',
       );
       if (text.trim()) typeHandled = true;

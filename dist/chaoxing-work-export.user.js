@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         超星学习通作业/考试一键提取导出 Word 文档
 // @namespace    https://github.com/chenhuilin2/chaoxing-work-export
-// @version      3.0.31
+// @version      3.0.32
 // @description  TypeScript 重构版：提取学习通作业与考试题目，支持富文本、答案解析、错题、章节批量提取及 Word/TXT/Markdown 导出
 // @author       huilin and contributors
 // @license      GPL-3.0-only
@@ -74,7 +74,7 @@
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.UI_HOST_ID = exports.APP_VERSION = exports.APP_NAME = void 0;
     exports.APP_NAME = 'Chaoxing Work Export';
-    exports.APP_VERSION = '3.0.31';
+    exports.APP_VERSION = '3.0.32';
     exports.UI_HOST_ID = 'chaoxing-work-export-root';
 });
 define("domain/export-options", ["require", "exports"], function (require, exports) {
@@ -2704,7 +2704,13 @@ define("extractors/rich-content", ["require", "exports", "utils/text", "extracto
         if (!value || value === 'about:blank')
             return '';
         try {
-            return new URL(value, baseUrl).href;
+            const url = new URL(value, baseUrl);
+            // 学习通部分题目的图片写死成 http://p.ananas.chaoxing.com/...，页面本身是 https。
+            // <img> 会被浏览器自动升级成 https 显示，但导出时的 fetch() 不会升级、直接被混合内容拦截，
+            // 图片就整张丢失（同一份作业里只有这些题的公式图缺失）。这里照浏览器的做法升级协议。
+            if (url.protocol === 'http:' && new URL(baseUrl).protocol === 'https:')
+                url.protocol = 'https:';
+            return url.href;
         }
         catch {
             return value;
@@ -2890,7 +2896,7 @@ define("extractors/rich-content", ["require", "exports", "utils/text", "extracto
                     numberHandled = true;
             }
             if (!typeHandled) {
-                text = text.replace(/^\s*(?:[（(【[]\s*)?(?:单选题|单项选择题|多选题|多项选择题|填空题|判断题|简答题|论述题|问答题|选择题)(?:\s*[）)】\]])?\s*/u, '');
+                text = text.replace(/^\s*(?:[（(【[]\s*)?(?:单选题|单项选择题|多选题|多项选择题|填空题|判断题|简答题|论述题|问答题|选择题)(?:\s*[,，、]\s*\d+(?:\.\d+)?\s*分)?(?:\s*[）)】\]])?\s*/u, '');
                 if (text.trim())
                     typeHandled = true;
             }
